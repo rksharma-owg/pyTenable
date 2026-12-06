@@ -2,7 +2,7 @@ name: pyTenable 1013 baseline CodeQL
 
 on:
   push:
-    branches: [preflight/pytenable-1013]
+    branches: [preflight/pytenable-1013-baseline]
 
 permissions:
   contents: read
