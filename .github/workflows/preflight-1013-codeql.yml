@@ -1,0 +1,48 @@
+name: pyTenable 1013 CodeQL preflight
+
+on:
+  push:
+    branches: [preflight/pytenable-1013]
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, actions]
+    env:
+      TESTED_SHA: 63c5e0e48c941e9d6a20ea753995fe504261b8fa
+      BASELINE_SHA: 0c6a9f95c9f51e61628bcb450e2066f78c383fb2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.TESTED_SHA }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify contribution and baseline
+        run: |
+          set -eu
+          git log -2 --format='%H %s'
+          test "$(git rev-parse HEAD)" = "$TESTED_SHA"
+          test "$(git rev-parse HEAD^)" = "$BASELINE_SHA"
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          tools: https://github.com/github/codeql-action/releases/download/codeql-bundle-v2.27.6/codeql-bundle-linux64.tar.zst
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934
+        with:
+          upload: never
+          output: ${{ runner.temp }}/sarif
+      - name: Summarize analysis
+        env:
+          SARIF_DIRECTORY: ${{ runner.temp }}/sarif
+        run: |
+          set -eu
+          jq -s -e 'map(.runs[]) | length > 0' "$SARIF_DIRECTORY"/*.sarif
+          jq -s '[.[].runs[].results[]?] | group_by(.ruleId) | map({rule: .[0].ruleId, count: length})' "$SARIF_DIRECTORY"/*.sarif
