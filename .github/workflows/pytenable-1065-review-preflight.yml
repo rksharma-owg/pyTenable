@@ -1,0 +1,65 @@
+name: pyTenable 1065 review preflight
+
+on:
+  push:
+    branches: [ci/pytenable-1065-review-dec10]
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [0c6a9f95c9f51e61628bcb450e2066f78c383fb2, ed4996ab6a94ecd0b6658cb5aa2a916e75bb9fdf]
+        python-version:
+          - "3.11"
+          - "3.12"
+          - "3.13"
+          - "3.14"
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify revision and current main ancestry
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ matrix.revision }}"
+          git merge-base --is-ancestor 0c6a9f95c9f51e61628bcb450e2066f78c383fb2 HEAD
+          git show -s --format='%H %P'
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: "Code Formating and Linting"
+        run: just lint $UV_PYTHON
+      - name: "Unit Testing"
+        run: just unit-tests $UV_PYTHON
+
+  code-assessments:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [0c6a9f95c9f51e61628bcb450e2066f78c383fb2, ed4996ab6a94ecd0b6658cb5aa2a916e75bb9fdf]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify revision and current main ancestry
+        run: |
+          test "$(git rev-parse HEAD)" = "${{ matrix.revision }}"
+          git merge-base --is-ancestor 0c6a9f95c9f51e61628bcb450e2066f78c383fb2 HEAD
+          git show -s --format='%H %P'
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e
+        with:
+          python-version: "3.12"
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3
+      - name: "Code Audits"
+        run: just audit
