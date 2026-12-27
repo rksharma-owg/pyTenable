@@ -1,0 +1,41 @@
+name: pyTenable 1070 CodeQL coordinate comparison
+
+on:
+  push:
+    branches: [preflight/pytenable-1070-compare]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    env:
+      BASE_SHA: fc218f66b6b1266bba055e4cca6354f53ff08eb5
+      PATCH_SHA: c9c4cb57fb632e70eebdcfc7e898fc2a1edb8037
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: preflight
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.PATCH_SHA }}
+          fetch-depth: 3
+          path: candidate
+          persist-credentials: false
+      - name: Verify contribution and base
+        working-directory: candidate
+        run: |
+          test "$(git rev-parse HEAD)" = "$PATCH_SHA"
+          git merge-base --is-ancestor "$BASE_SHA" HEAD
+          git log -3 --format='%H %s'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          run-id: 52174581439
+          github-token: ${{ github.token }}
+          pattern: findings-*
+          path: findings
+      - name: Check findings against matching lines in main
+        run: python3 preflight/.github/preflight/compare_1070.py candidate findings "$BASE_SHA" "$PATCH_SHA"
