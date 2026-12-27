@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 env:
-  PATCH_SHA: 1dd7391504c128858be9f493b7a9ae580bade9cd
+  PATCH_SHA: c9c4cb57fb632e70eebdcfc7e898fc2a1edb8037
   BASE_SHA: fc218f66b6b1266bba055e4cca6354f53ff08eb5
 
 jobs:
@@ -22,12 +22,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ env.PATCH_SHA }}
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Verify patch and base
         run: |
           test "$(git rev-parse HEAD)" = "$PATCH_SHA"
-          test "$(git rev-parse HEAD^)" = "$BASE_SHA"
+          git merge-base --is-ancestor "$BASE_SHA" HEAD
           git log -2 --format='%H %s'
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3
       - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e
@@ -39,6 +39,8 @@ jobs:
           uv run --locked ruff format --check tenable/io/exports/iterator.py tests/io/exports/test_iterator.py
       - name: Unit testing
         run: just unit-tests "$UV_PYTHON"
+      - name: Empty-chunk regression
+        run: uv run --locked --python "$UV_PYTHON" --isolated --group dev pytest -q tests/io/exports/test_iterator.py -k many_empty_chunks --no-cov
 
   code-assessments:
     runs-on: ubuntu-latest
@@ -46,12 +48,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ env.PATCH_SHA }}
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Verify patch and base
         run: |
           test "$(git rev-parse HEAD)" = "$PATCH_SHA"
-          test "$(git rev-parse HEAD^)" = "$BASE_SHA"
+          git merge-base --is-ancestor "$BASE_SHA" HEAD
           git log -2 --format='%H %s'
       - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e
         with:
@@ -85,7 +87,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ matrix.revision == 'base' && env.BASE_SHA || env.PATCH_SHA }}
-          fetch-depth: 2
+          fetch-depth: 3
           persist-credentials: false
       - name: Verify checkout
         env:
